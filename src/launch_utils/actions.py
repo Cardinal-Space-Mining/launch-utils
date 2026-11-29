@@ -45,7 +45,6 @@ from datetime import datetime
 
 from ament_index_python.packages import get_package_share_directory, PackageNotFoundError
 
-from launch_ros.actions import Node
 from launch.actions import ExecuteProcess
 from launch_ros.actions import Node
 
@@ -62,11 +61,24 @@ class NodeAction:
     object.
     '''
     NODE_OPTIONS_TAG = 'pragma:node_options'
+    PRAGMA_PREFIX = 'pragma:'
 
     @staticmethod
     def remove_node_options(config: dict):
         if NodeAction.NODE_OPTIONS_TAG in config:
             del config[NodeAction.NODE_OPTIONS_TAG]
+
+    @staticmethod
+    def remove_pragmas(config: dict):
+        '''
+        Remove every `pragma:*` key (e.g. a preset's description), at any
+        depth: they're for the config tools, not ROS parameters.
+        '''
+        for key in [k for k in config if k.startswith(NodeAction.PRAGMA_PREFIX)]:
+            del config[key]
+        for value in config.values():
+            if isinstance(value, dict):
+                NodeAction.remove_pragmas(value)
 
     def __init__(self, config: dict):
         if NodeAction.NODE_OPTIONS_TAG in config:
@@ -77,6 +89,7 @@ class NodeAction:
             self._remappings = self._options.pop('remappings')
         else:
             self._remappings = {}
+        NodeAction.remove_pragmas(config)
         self._config = config
 
     @property
@@ -116,8 +129,8 @@ class NodeAction:
         return Node(
             package=package,
             executable=executable,
-            remappings=self.remappings.items(),
-            parameters=[self.get_flattened_params()],
+            remappings=remaps,
+            parameters=params,
             **{**kwargs, **self.options}
         )
 

@@ -39,6 +39,9 @@
 *******************************************************************************/
 '''
 
+# Lets `dict | None` hints load on Python 3.9
+from __future__ import annotations
+
 import copy
 import re
 import time

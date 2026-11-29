@@ -271,9 +271,11 @@ Expressions are evaluated safely and may reference:
 References and expressions may be nested arbitrarily and are resolved after preset inheritance. -->
 
 ### 5. File Imports
-The special block `pragma:import` may be included, which specifies local or absolute filepaths to additional json config files. These are recursively loaded and merged with the main json blob before any preprocessing is done.
+The special block `pragma:import` may be included, which specifies local or absolute filepaths to additional json config files. These are recursively loaded and merged with the main json blob before any preprocessing is done. A relative path is looked up next to the file that imports it (so an imported file can import its own neighbours), then relative to the current directory.
 
-When merging, files loaded earlier always take precedence which disallows cyclical imports and means that value conflicts for a common key favor the value of first occurance.
+Files are merged in a fixed order, breadth first: the main file, then its imports in the order they are listed, then the files those import, and so on. When merging, files merged earlier always take precedence, so value conflicts for a common key favor the value of first occurance: a file's values beat those of the files it imports, and earlier entries in an import list beat later ones. Each file is merged only once, so cyclical imports are harmless. A missing or invalid import is an error.
+
+The loader (`try_load_json`, `resolve_json_imports` in [common.py](src/launch_utils/common.py)) and the preprocessor ([preprocess.py](src/launch_utils/preprocess.py)) don't need ROS sourced, so tools can resolve a config outside a ROS environment (Python 3.9+).
 
 Example:
 ```json
@@ -355,6 +357,7 @@ Result:
         }
     }
     ```
+6. Any other `pragma:*` key left in a resolved preset (e.g. a `pragma:description` for config tools) is dropped by `NodeAction`, at any depth, and never reaches the node as a parameter.
 
 ### 7. Launch Arguments
 A config file alone will only ever be preprocessed a single way, so we use additional arguments to reassign presets to each action. Using the python API, args are passed as a dict of `action : preset` key-value pairs, which get passed to the preprocessor when resolving a config file. Remapping can additionally be exposed to the CLI using the provided parser, which takes launch args in the format `key:=value` and exports a dictionary, which is then already in the correct format for the preprocessor to use.
@@ -364,6 +367,8 @@ The best way to see this in action is to take a look at the [example launchfile]
 ros2 launch test.launch.py action1:=preset2 action2:=null ... actionX:=presetY
 ```
 This allows support for multiple completely different launch setups to be spawned using the same config - controlled by only a few CLI args!
+
+`try_load_json_from_args` reads the config from the `json_path:=FILE` argument, or takes it inline as a JSON object with `json_data:='{...}'` (its relative imports are found from the current directory), and otherwise uses the launch file's default config.
 
 </details>
 
